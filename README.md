@@ -10,6 +10,7 @@ Everything runs from local files. The page makes no network requests, so it work
 | --- | --- |
 | `wordcloud.js` | Lays out and draws the cloud |
 | `words.js` | Your word list, as a `WORDS` const |
+| `words-maker.html` | Helper page for making `words.js` without editing code |
 | `words.csv` | Optional fallback list, used only if `WORDS` isn't defined |
 
 ## Quick start
@@ -35,6 +36,19 @@ Everything runs from local files. The page makes no network requests, so it work
 `words.js` must be loaded before `wordcloud.js`.
 
 ## Adding your words
+
+### The easy way: `words-maker.html`
+
+Open `words-maker.html` in a browser (double-clicking it is fine). Then:
+
+1. **Add words:** paste a list (commas or new lines, `word:5` to set a size) or a paragraph of text to count. You can also open an existing `words.js`, `.csv` or `.txt` file.
+2. **Edit:** change words, set sizes from 1 to 20 with the number box or slider, sort, randomise or remove them.
+3. **Preview:** see roughly how the sizes compare.
+4. **Download:** click **Download words.js** and save it in the same folder as `wordcloud.js`, replacing the old one. Then refresh the word cloud page.
+
+Like the rest of the project, the maker uses no libraries and makes no network requests.
+
+### By hand
 
 Edit `words.js`. `WORDS` can take any of these forms:
 

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Words.js Maker</title>
+<style>
+  :root {
+    --bg: #f8f9fb; --card: #fff; --text: #1f2430; --muted: #667085;
+    --line: #e3e6ec; --accent: #0077cc; --danger: #b42318;
+    font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  p.lead { margin: 0 0 20px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  h2 { margin: 0 0 10px; font-size: 1.05rem; }
+  textarea { width: 100%; min-height: 140px; font: 14px/1.4 Consolas, monospace; padding: 8px;
+    border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  .hint { font-size: 0.85rem; color: var(--muted); margin: 6px 0 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button, .filebtn {
+    font: inherit; font-size: 0.9rem; padding: 7px 12px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff;
+  }
+  button.secondary, .filebtn { background: #fff; color: var(--accent); }
+  button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, .filebtn:focus-within {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .filebtn input { display: none; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+  th { color: var(--muted); font-weight: 600; }
+  td input[type=text] { width: 100%; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+  td input[type=number] { width: 70px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; font: inherit; }
+  td input[type=range] { width: 100%; }
+  .remove { padding: 2px 8px; }
+  .tablewrap { max-height: 380px; overflow: auto; }
+  .count { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  #preview { min-height: 160px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center;
+    justify-content: center; padding: 12px; background: var(--bg); border-radius: 8px; }
+  #preview span { line-height: 1; }
+  pre { margin: 0; max-height: 220px; overflow: auto; background: #1f2430; color: #e6e9ef;
+    padding: 12px; border-radius: 8px; font-size: 13px; }
+  .full { grid-column: 1 / -1; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1f2430;
+    color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Words.js Maker</h1>
+  <p class="lead">Make a <code>words.js</code> file for the word cloud. Add your words, set their sizes, then download the file and put it next to <code>wordcloud.js</code>.</p>
+
+  <div class="grid">
+    <section>
+      <h2>1. Add words</h2>
+      <label for="bulk" class="hint">Paste words separated by commas or new lines. Use <code>word:5</code> to set a size. Repeated words add up.</label>
+      <textarea id="bulk" placeholder="audience:10, together:6, discover&#10;create&#10;word:5"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="addBulk">Add to list</button>
+        <button id="addText" class="secondary" title="Count the words in a paragraph, ignoring common words">Count words in text</button>
+        <label class="filebtn">Open words.js / .csv / .txt<input type="file" id="openFile" accept=".js,.csv,.txt"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Preview</h2>
+      <div id="preview" aria-live="polite"></div>
+      <p class="hint">A rough guide to relative sizes. The real cloud is laid out by <code>wordcloud.js</code>.</p>
+    </section>
+
+    <section class="full">
+      <div class="row">
+        <h2 style="margin:0">3. Edit words and sizes</h2>
+        <span class="count" id="count"></span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="secondary" id="addRow">+ Add word</button>
+        <button class="secondary" id="sortSize">Sort by size</button>
+        <button class="secondary" id="sortAZ">Sort A–Z</button>
+        <button class="secondary" id="randomise">Random sizes</button>
+        <button class="danger" id="clearAll">Clear all</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th style="width:45%">Word</th><th style="width:90px">Size</th><th></th><th style="width:50px"></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="full">
+      <h2>4. Download</h2>
+      <pre id="output"></pre>
+      <div class="row" style="margin-top:10px">
+        <button id="download">Download words.js</button>
+        <button class="secondary" id="copy">Copy to clipboard</button>
+      </div>
+      <p class="hint">Save the file as <code>words.js</code> in the same folder as <code>wordcloud.js</code>, then refresh the word cloud page.</p>
+    </section>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var MAX = 20;
+  var STOP_WORDS = new Set((
+    'a an the and or but if then so of to in on at by for with from as is are was were be been ' +
+    'being it its this that these those there their them they we you your our us i me my he she ' +
+    'his her him not no yes do does did done have has had can could will would should may might ' +
+    'must shall just also very too than into onto over under up down out about all any some each ' +
+    'more most much many such what which who whom whose when where why how only own same other ' +
+    'both few again once here off while because until nor'
+  ).split(/\s+/));
+  var PALETTE = ['#3d1f66', '#7a2e7a', '#2f3f8f', '#264f73', '#2e9282', '#2f7d3a',
+                 '#6b7a1f', '#9a6a3a', '#8a4a2a', '#9a3a3a', '#3a5a9a', '#9b3a96'];
+
+  var words = []; // { text, weight }
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Adding words ----------
+  function addWord(text, weight) {
+    text = String(text).trim();
+    if (!text) return;
+    weight = Math.max(1, Math.min(MAX, Math.round(Number(weight) || 1)));
+    var existing = words.find(function (w) { return w.text.toLowerCase() === text.toLowerCase(); });
+    if (existing) existing.weight = Math.min(MAX, existing.weight + weight);
+    else words.push({ text: text, weight: weight });
+  }
+
+  function addList(raw) {
+    raw.split(/[,\n;]+/).forEach(function (t) {
+      t = t.trim().replace(/^["'`]|["'`]$/g, '');
+      if (!t) return;
+      var m = t.match(/^(.+?)\s*[:=]\s*(\d+(?:\.\d+)?)$/);
+      if (m) addWord(m[1], m[2]);
+      else addWord(t, 1);
+    });
+  }
+
+  function addFromText(raw) {
+    var counts = new Map();
+    (raw.toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) || []).forEach(function (w) {
+      w = w.replace(/^['’-]+|['’-]+$/g, '');
+      if (w.length > 2 && !STOP_WORDS.has(w)) counts.set(w, (counts.get(w) || 0) + 1);
+    });
+    counts.forEach(function (n, w) { addWord(w, n); });
+  }
+
+  // Read an existing words.js (the format this page writes, or the other WORDS forms) or a CSV
+  function addFromFile(name, text) {
+    if (/\.js$/i.test(name)) {
+      var body = text.replace(/\/\/.*$/gm, '');
+      var pairs = body.match(/\[\s*(["'`])((?:\\.|(?!\1).)*)\1\s*,\s*(\d+(?:\.\d+)?)\s*\]/g);
+      if (pairs) {
+        pairs.forEach(function (p) {
+          var m = p.match(/\[\s*(["'`])((?:\\.|(?!\1).)*)\1\s*,\s*(\d+(?:\.\d+)?)\s*\]/);
+          addWord(m[2].replace(/\\(.)/g, '$1'), m[3]);
+        });
+        return;
+      }
+      var obj = body.match(/\{([\s\S]*)\}/);
+      if (obj) {
+        var re = /(["']?)([^"':,{}\s]+)\1\s*:\s*(\d+(?:\.\d+)?)/g, m2;
+        while ((m2 = re.exec(obj[1]))) addWord(m2[2], m2[3]);
+        return;
+      }
+      var tpl = body.match(/`([\s\S]*)`/);
+      if (tpl) return addFromText(tpl[1]);
+      var strs = body.match(/(["'])((?:\\.|(?!\1).)*)\1/g);
+      if (strs) addList(strs.map(function (s) { return s.slice(1, -1); }).join('\n'));
+      return;
+    }
+    // CSV / TXT
+    text.replace(/^﻿/, '').split(/\r?\n/).forEach(function (line, i) {
+      var cells = line.split(',').map(function (c) { return c.trim().replace(/^"|"$/g, ''); }).filter(Boolean);
+      if (!cells.length) return;
+      if (i === 0 && cells.length === 2 && /^(words?|text|term)$/i.test(cells[0])) return;
+      if (cells.length === 2 && /^\d+(\.\d+)?$/.test(cells[1])) addWord(cells[0], cells[1]);
+      else addList(cells.join(','));
+    });
+  }
+
+  // ---------- Output ----------
+  function buildJs() {
+    var lines = words.map(function (w) {
+      return '  [' + JSON.stringify(w.text) + ', ' + w.weight + ']';
+    });
+    return '// Your words for the word cloud. Bigger number = bigger word.\n' +
+      '// Made with words-maker.html\n' +
+      'const WORDS = [\n' + lines.join(',\n') + '\n];\n';
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    var tbody = $('rows');
+    tbody.innerHTML = '';
+    words.forEach(function (w, i) {
+      var tr = document.createElement('tr');
+
+      var tdText = document.createElement('td');
+      var inText = document.createElement('input');
+      inText.type = 'text';
+      inText.value = w.text;
+      inText.setAttribute('aria-label', 'Word ' + (i + 1));
+      inText.oninput = function () { w.text = inText.value; update(); };
+      tdText.appendChild(inText);
+
+      var tdNum = document.createElement('td');
+      var inNum = document.createElement('input');
+      inNum.type = 'number'; inNum.min = 1; inNum.max = MAX; inNum.value = w.weight;
+      inNum.setAttribute('aria-label', 'Size of ' + w.text);
+
+      var tdRange = document.createElement('td');
+      var inRange = document.createElement('input');
+      inRange.type = 'range'; inRange.min = 1; inRange.max = MAX; inRange.value = w.weight;
+      inRange.setAttribute('aria-label', 'Size slider for ' + w.text);
+
+      inNum.oninput = function () {
+        w.weight = Math.max(1, Math.min(MAX, Math.round(Number(inNum.value) || 1)));
+        inRange.value = w.weight; update();
+      };
+      inRange.oninput = function () { w.weight = Number(inRange.value); inNum.value = w.weight; update(); };
+      tdNum.appendChild(inNum);
+      tdRange.appendChild(inRange);
+
+      var tdDel = document.createElement('td');
+      var del = document.createElement('button');
+      del.className = 'danger remove';
+      del.textContent = '×';
+      del.setAttribute('aria-label', 'Remove ' + w.text);
+      del.onclick = function () { words.splice(i, 1); render(); };
+      tdDel.appendChild(del);
+
+      tr.append(tdText, tdNum, tdRange, tdDel);
+      tbody.appendChild(tr);
+    });
+    update();
+  }
+
+  // Updates everything except the table (so typing doesn't lose focus)
+  function update() {
+    var valid = words.filter(function (w) { return w.text.trim(); });
+    $('count').textContent = valid.length + (valid.length === 1 ? ' word' : ' words');
+    $('output').textContent = buildJs();
+
+    var preview = $('preview');
+    preview.innerHTML = '';
+    if (!valid.length) {
+      preview.textContent = 'Your words will appear here.';
+      preview.style.color = 'var(--muted)';
+      return;
+    }
+    preview.style.color = '';
+    var max = Math.max.apply(null, valid.map(function (w) { return w.weight; }));
+    var min = Math.min.apply(null, valid.map(function (w) { return w.weight; }));
+    valid.slice().sort(function (a, b) { return b.weight - a.weight; }).forEach(function (w, i) {
+      var t = max === min ? 0.5 : (w.weight - min) / (max - min);
+      var s = document.createElement('span');
+      s.textContent = w.text;
+      s.style.fontSize = (14 + 38 * Math.sqrt(t)) + 'px';
+      s.style.color = PALETTE[i % PALETTE.length];
+      preview.appendChild(s);
+    });
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.style.opacity = '0'; }, 1800);
+  }
+
+  // ---------- Buttons ----------
+  $('addBulk').onclick = function () {
+    addList($('bulk').value);
+    $('bulk').value = '';
+    render();
+  };
+  $('addText').onclick = function () {
+    addFromText($('bulk').value);
+    $('bulk').value = '';
+    render();
+  };
+  $('openFile').onchange = function (e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    f.text().then(function (text) {
+      var before = words.length;
+      addFromFile(f.name, text);
+      render();
+      toast('Loaded ' + (words.length - before) + ' new word(s) from ' + f.name);
+      e.target.value = '';
+    });
+  };
+  $('addRow').onclick = function () {
+    words.push({ text: '', weight: 1 });
+    render();
+    var inputs = $('rows').querySelectorAll('input[type=text]');
+    inputs[inputs.length - 1].focus();
+  };
+  $('sortSize').onclick = function () {
+    words.sort(function (a, b) { return b.weight - a.weight || a.text.localeCompare(b.text); });
+    render();
+  };
+  $('sortAZ').onclick = function () {
+    words.sort(function (a, b) { return a.text.localeCompare(b.text); });
+    render();
+  };
+  $('randomise').onclick = function () {
+    words.forEach(function (w) { w.weight = 1 + Math.round(Math.pow(Math.random(), 3) * 9); });
+    render();
+  };
+  $('clearAll').onclick = function () {
+    if (words.length && confirm('Remove all words?')) { words = []; render(); }
+  };
+  $('download').onclick = function () {
+    words = words.filter(function (w) { return w.text.trim(); });
+    if (!words.length) return toast('Add some words first');
+    render();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buildJs()], { type: 'text/javascript' }));
+    a.download = 'words.js';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    toast('Downloaded words.js');
+  };
+  $('copy').onclick = function () {
+    var text = buildJs();
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { toast('Copied'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast('Copied');
+    }
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>
